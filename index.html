@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dynamic Neon Capsule Scoreboard v11.5</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap');
+        
+        :root { 
+            --panel-bg: #2b2b2b; 
+            --timer-bg: #ffffff; 
+            --timer-txt: #000000;
+            --score-bg: #00e5bc; 
+            --score-txt: #000000;
+            --home-bg: #111111; 
+            --home-txt: #ffffff;
+            --away-bg: #111111;
+            --away-txt: #ffffff;
+        }
+        
+        body { margin: 0; padding: 20px; font-family: 'Roboto', sans-serif; background: transparent; overflow-x: hidden; }
+        
+        /* --- MOVABLE REVOLVING NEON BORDER GRAPHIC WRAPPER --- */
+        .outer-neon-track {
+            position: fixed;
+            top: 25px;
+            left: 50px; /* LOCKED ANCHOR POSITION */
+            height: 116px; 
+            width: 806px; /* Base width matching image footprint exactly */
+            border-radius: 58px; 
+            padding: 8px; 
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start; 
+            background: linear-gradient(90deg, #ff7e5f, #feb47b, #00e5bc, #7b4397, #dc2430, #ff7e5f);
+            background-size: 400% 400%;
+            animation: neonGlowFlow 8s linear infinite;
+            box-shadow: 0 5px 30px rgba(0, 229, 188, 0.6), 0 0 15px rgba(255, 126, 95, 0.4); 
+            overflow: hidden;
+            transition: width 0.3s ease-in-out;
+        }
+
+        /* Dynamically extends rightward without disturbing existing element coords */
+        .outer-neon-track.with-timer {
+            width: 1056px;
+        }
+
+        @keyframes neonGlowFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- INTERNAL OVERLAY LAYER --- */
+        .scoreboard-container { 
+            display: flex; 
+            align-items: center; 
+            justify-content: flex-start;
+            height: 100%; 
+            width: 100%;
+            background-color: #0b0c10; 
+            border-radius: 50px;
+            position: relative;
+        }
+
+        /* HARD LOCKED FIXED WIDTHS FOR ULTIMATE OVERLAY STABILITY */
+        .team-capsule {
+            display: flex;
+            align-items: center;
+            height: 100%;
+            box-sizing: border-box;
+            width: 265px; 
+            flex-shrink: 0;
+        }
+        
+        .home-capsule {
+            background-color: var(--home-bg);
+            color: var(--home-txt);
+            justify-content: flex-end;
+            padding-left: 30px; /* Shifts layout away from the left corner curve */
+            padding-right: 15px;
+            border-top-left-radius: 50px;    
+            border-bottom-left-radius: 50px; 
+            overflow: hidden;
+        }
+        
+        .away-capsule {
+            background-color: var(--away-bg);
+            color: var(--away-txt);
+            justify-content: flex-start;
+            padding-left: 15px;
+            padding-right: 30px; /* Shifts layout away from the right corner curve smoothly */
+            width: 265px; 
+            border-top-right-radius: 50px;    
+            border-bottom-right-radius: 50px; 
+            overflow: hidden;
+            transition: border-radius 0.3s ease-in-out, padding-right 0.3s ease-in-out;
+        }
+
+        /* Adjusts layout structure seamlessly when timer expands on the right */
+        .outer-neon-track.with-timer .away-capsule {
+            border-top-right-radius: 0px;
+            border-bottom-right-radius: 0px;
+            padding-right: 15px; /* Restores identical balanced symmetry when timer is active */
+        }
+
+        .team-tla {
+            font-size: 44px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 0 15px;
+        }
+
+        /* Broadcast Circle Status Dots next to TLA names */
+        .status-dot-marker {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: #8da2fb;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            margin: 0 10px;
+            flex-shrink: 0;
+        }
+        .dot-away { background-color: #3b4252; }
+
+        /* Capsule Formatted Flag Images */
+        .flag-pill {
+            width: 85px;
+            height: 52px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+            flex-shrink: 0; 
+        }
+
+        /* Core Dynamic Digit Blocks - Fixed Footprints */
+        .score-capsule {
+            background-color: var(--score-bg);
+            color: var(--score-txt);
+            height: 100%;
+            width: 95px; 
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 56px;
+            font-weight: 900;
+        }
+        .score-home {
+            border-top-left-radius: 25px;
+            border-bottom-left-radius: 25px;
+        }
+        .score-away {
+            border-top-right-radius: 25px;
+            border-bottom-right-radius: 25px;
+        }
+
+        /* Dead Center Stacked Badge Emblem Holder - Fixed Footprint */
+        .center-badge-column {
+            background-color: #ffffff;
+            height: 100%;
+            width: 85px; 
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 10;
+            border-left: 1px solid rgba(0,0,0,0.1);
+            border-right: 1px solid rgba(0,0,0,0.1);
+        }
+        .center-badge-column::before, .center-badge-column::after {
+            content: '2026';
+            font-size: 13px;
+            font-weight: 900;
+            color: #111;
+            letter-spacing: 2px;
+            line-height: 1;
+        }
+        .center-badge-column::after { content: 'FIFA'; margin-top: 2px; }
+
+        .trophy-asset-icon {
+            height: 48px;
+            width: auto;
+            object-fit: contain;
+            margin: 2px 0;
+        }
+
+        /* Curved Right Boundary Clock Container Block */
+        .timer-capsule-box {
+            background-color: var(--timer-bg);
+            color: var(--timer-txt);
+            height: 100%;
+            width: 250px; 
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-top-left-radius: 25px;
+            border-bottom-left-radius: 25px;
+            border-top-right-radius: 50px;   
+            border-bottom-right-radius: 50px;
+            padding-right: 15px;
+            box-sizing: border-box;
+            overflow: hidden;
+            display: none; 
+        }
+
+        .main-time {
+            font-size: 64px; 
+            font-weight: 700;
+            line-height: 1.0;
+            white-space: nowrap;
+            letter-spacing: -1px;
+            transition: font-size 0.1s ease-in-out;
+        }
+
+        /* --- CONTROL CONSOLE CONFIG HUB --- */
+        .controller { background: #2b2b2b; color: white; padding: 20px; border-radius: 10px; width: 950px; margin: 260px auto 40px auto; border: 1px solid #444; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; position: relative; z-index: 20; }
+        .control-box { border: 1px solid #444; padding: 12px; border-radius: 6px; background: #333; }
+        h3 { margin-top: 0; font-size: 13px; text-transform: uppercase; color: #aaa; border-bottom: 1px solid #555; padding-bottom: 5px; }
+        .input-row { display: flex; align-items: center; margin-bottom: 8px; font-size: 12px; }
+        .input-row label { width: 150px; }
+        input { padding: 5px; border: 1px solid #555; border-radius: 4px; background: #222; color: white; }
+        input[type="color"] { border: none; width: 55px; height: 28px; background: transparent; cursor: pointer; padding: 0; }
+        .short { width: 60px; text-align: center; }
+        .full { flex-grow: 1; }
+        
+        .goal-adjust-zone { display: flex; gap: 5px; margin-left: 10px; }
+        .btn-goal { padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer; border: none; border-radius: 3px; background: #444; color: #fff; transition: 0.1s; }
+        .btn-goal:hover { background: #555; }
+        .btn-goal.plus { background: #28a745; }
+        .btn-goal.plus:hover { background: #218838; }
+
+        .button-zone { grid-column: span 2; display: flex; gap: 10px; justify-content: center; }
+        button { padding: 10px 22px; font-weight: bold; cursor: pointer; border: none; border-radius: 4px; text-transform: uppercase; transition: 0.2s; }
+        .btn-start { background: #28a745; color: white; }
+        .btn-stop { background: #dc3545; color: white; }
+        .btn-reset { background: #6c757d; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="outer-neon-track" id="ui-neon-track">
+        <div class="scoreboard-container">
+            
+            <div class="team-capsule home-capsule" id="ui-home-section">
+                <img id="ui-h-flag" src="" class="flag-pill">
+                <div class="status-dot-marker" id="ui-h-dot"></div>
+                <span id="ui-h-name" class="team-tla">FRA</span>
+            </div>
+            
+            <div id="ui-h-score" class="score-capsule score-home">0</div>
+            
+            <div class="center-badge-column">
+                <img id="ui-league-logo" class="trophy-asset-icon" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23bfa37a'><path d='M18 2H6v2h12V2zm0 4H6v10c0 1.1.9 2 2 2h2v2H8v2h8v-2h-2v-2h2c1.1 0 2-.9 2-2V6zm-2 10H8V8h8v8z'/></svg>">
+            </div>
+            
+            <div id="ui-a-score" class="score-capsule score-away">0</div>
+            
+            <div class="team-capsule away-capsule" id="ui-away-section">
+                <span id="ui-a-name" class="team-tla">SEN</span>
+                <div class="status-dot-marker dot-away" id="ui-a-dot"></div>
+                <img id="ui-a-flag" src="" class="flag-pill">
+            </div>
+            
+            <div class="timer-capsule-box" id="ui-timer-box">
+                <span id="ui-main-time" class="main-time">LIVE</span>
+            </div>
+            
+        </div>
+    </div>
+
+    <div class="controller">
+        <div class="control-box">
+            <h3>Match Timing</h3>
+            <div class="input-row"><label>Manual (M:S):</label><input type="number" id="cfg-m" class="short" value="0" oninput="manualTimeAdjustment()"> : <input type="number" id="cfg-s" class="short" value="0" oninput="manualTimeAdjustment()"></div>
+            <div class="input-row"><label>Kickoff (HH:MM):</label><input type="number" id="cfg-sh" class="short" placeholder="HH"> : <input type="number" id="cfg-sm" class="short" placeholder="MM"></div>
+        </div>
+        <div class="control-box">
+            <h3>Match Data</h3>
+            <div class="input-row">
+                <label>Home Name/Goal:</label>
+                <input type="text" id="cfg-hn" class="short" value="FRA"> 
+                <input type="number" id="cfg-hg" class="short" value="0">
+                <div class="goal-adjust-zone">
+                    <button class="btn-goal plus" onclick="adjustGoal('cfg-hg', 1)">+1</button>
+                    <button class="btn-goal" onclick="adjustGoal('cfg-hg', -1)">-1</button>
+                </div>
+            </div>
+            <div class="input-row">
+                <label>Away Name/Goal:</label>
+                <input type="text" id="cfg-an" class="short" value="SEN"> 
+                <input type="number" id="cfg-ag" class="short" value="0">
+                <div class="goal-adjust-zone">
+                    <button class="btn-goal plus" onclick="adjustGoal('cfg-ag', 1)">+1</button>
+                    <button class="btn-goal" onclick="adjustGoal('cfg-ag', -1)">-1</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-box">
+            <h3>Visual Customization</h3>
+            <div class="input-row">
+                <label>Home Team Style:</label>
+                <input type="color" id="clr-h-bg" value="#111111">&nbsp;BG&nbsp;&nbsp;
+                <input type="color" id="clr-h-txt" value="#ffffff">&nbsp;Text
+            </div>
+            <div class="input-row">
+                <label>Away Team Style:</label>
+                <input type="color" id="clr-a-bg" value="#111111">&nbsp;BG&nbsp;&nbsp;
+                <input type="color" id="clr-a-txt" value="#ffffff">&nbsp;Text
+            </div>
+            <div class="input-row">
+                <label>Score Caps / Timer Color:</label>
+                <input type="color" id="clr-s-bg" value="#00e5bc">&nbsp;Score BG&nbsp;&nbsp;
+                <input type="color" id="clr-t-bg" value="#ffffff">&nbsp;Time BG
+            </div>
+        </div>
+        
+        <div class="control-box">
+            <h3>Media Asset Integration</h3>
+            <div class="input-row"><label>Center Trophy/Icon URL:</label><input type="text" id="cfg-ll" class="full" value=""></div>
+            <div class="input-row"><label>Home Flag URL:</label><input type="text" id="cfg-h-f" class="full" value="https://flagcdn.com/w163/fr.png"></div>
+            <div class="input-row"><label>Away Flag URL:</label><input type="text" id="cfg-a-f" class="full" value="https://flagcdn.com/w163/sn.png"></div>
+        </div>
+        
+        <div class="button-zone">
+            <button class="btn-start" onclick="startTimer()">Start Clock</button>
+            <button class="btn-stop" onclick="stopTimer()">Stop Clock</button>
+            <button class="btn-reset" onclick="resetAll()">Reset Overlay</button>
+            <button style="background:#007bff; color:white;" onclick="copyURL()">Copy Sync Link</button>
+        </div>
+    </div>
+
+    <script>
+        let totalSecs = 0; 
+        let matchInterval = null; 
+        let isStarted = false; 
+        let forceSecondHalfStart = false;
+
+        function updateUI() {
+            document.getElementById('ui-h-name').innerText = document.getElementById('cfg-hn').value.toUpperCase();
+            document.getElementById('ui-a-name').innerText = document.getElementById('cfg-an').value.toUpperCase();
+            document.getElementById('ui-h-score').innerText = document.getElementById('cfg-hg').value; 
+            document.getElementById('ui-a-score').innerText = document.getElementById('cfg-ag').value;
+            
+            document.getElementById('ui-h-flag').src = document.getElementById('cfg-h-f').value; 
+            document.getElementById('ui-a-flag').src = document.getElementById('cfg-a-f').value;
+            if (document.getElementById('cfg-ll').value !== "") {
+                document.getElementById('ui-league-logo').src = document.getElementById('cfg-ll').value;
+            }
+
+            const hBg = document.getElementById('clr-h-bg').value;
+            const hTxt = document.getElementById('clr-h-txt').value;
+            const aBg = document.getElementById('clr-a-bg').value;
+            const aTxt = document.getElementById('clr-a-txt').value;
+            const sBg = document.getElementById('clr-s-bg').value;
+            const tBg = document.getElementById('clr-t-bg').value;
+
+            document.documentElement.style.setProperty('--home-bg', hBg);
+            document.documentElement.style.setProperty('--home-txt', hTxt);
+            document.documentElement.style.setProperty('--away-bg', aBg);
+            document.documentElement.style.setProperty('--away-txt', aTxt);
+            document.documentElement.style.setProperty('--score-bg', sBg);
+            document.documentElement.style.setProperty('--timer-bg', tBg);
+
+            let pad = (v) => v < 10 ? "0"+v : v;
+            let uiMain = document.getElementById('ui-main-time');
+            let timerBox = document.getElementById('ui-timer-box');
+            let neonTrack = document.getElementById('ui-neon-track');
+
+            if (!isStarted && totalSecs === 0) {
+                timerBox.style.display = "none";
+                neonTrack.classList.remove('with-timer');
+                uiMain.innerText = "LIVE";
+                return;
+            } else {
+                timerBox.style.display = "flex";
+                neonTrack.classList.add('with-timer');
+            }
+
+            if (totalSecs <= 2700 && !forceSecondHalfStart) {
+                let m = Math.floor(totalSecs / 60);
+                let s = totalSecs % 60;
+                uiMain.innerText = pad(m) + ":" + pad(s);
+                uiMain.style.fontSize = "64px"; 
+            }
+            else if (totalSecs <= 3120 && !forceSecondHalfStart) {
+                let extraSecs = totalSecs - 2700;
+                let em = Math.floor(extraSecs / 60);
+                let es = extraSecs % 60;
+                uiMain.innerText = "45:00 +" + pad(em) + ":" + pad(es);
+                uiMain.style.fontSize = "34px"; 
+            }
+            else if (totalSecs <= 3720 && !forceSecondHalfStart) {
+                uiMain.innerText = "45+ 9"; 
+                uiMain.style.fontSize = "54px"; 
+            }
+            else if (totalSecs <= 6420 || (forceSecondHalfStart && totalSecs <= 6420)) {
+                let currentElapsed = totalSecs;
+                if (forceSecondHalfStart && totalSecs < 3720) {
+                    currentElapsed = 3721 + totalSecs; 
+                }
+                let secondHalfElapsed = currentElapsed - 3720;
+                let activeSecs = (45 * 60) + secondHalfElapsed;
+                let m = Math.floor(activeSecs / 60);
+                let s = activeSecs % 60;
+                uiMain.innerText = pad(m) + ":" + pad(s);
+                uiMain.style.fontSize = "64px"; 
+            }
+            else if (totalSecs <= 7620) {
+                let extraSecs = totalSecs - 6420;
+                let em = Math.floor(extraSecs / 60);
+                let es = extraSecs % 60;
+                uiMain.innerText = "90:00 +" + pad(em) + ":" + pad(es);
+                uiMain.style.fontSize = "34px"; 
+            }
+            else if (totalSecs <= 9420) {
+                let extraTimeElapsed = totalSecs - 7620;
+                let activeSecs = (90 * 60) + extraTimeElapsed;
+                let m = Math.floor(activeSecs / 60);
+                let s = activeSecs % 60;
+                uiMain.innerText = pad(m) + ":" + pad(s);
+                uiMain.style.fontSize = "64px"; 
+            }
+            else {
+                uiMain.innerText = "120 MINS + 5 MINS";
+                uiMain.style.fontSize = "30px";
+            }
+        }
+
+        function adjustGoal(inputId, amount) {
+            const input = document.getElementById(inputId);
+            let currentVal = parseInt(input.value) || 0;
+            let newVal = currentVal + amount;
+            if (newVal < 0) newVal = 0;
+            input.value = newVal;
+            updateUI();
+        }
+
+        function manualTimeAdjustment() {
+            let m = parseInt(document.getElementById('cfg-m').value) || 0;
+            let s = parseInt(document.getElementById('cfg-s').value) || 0;
+            
+            if (m === 0 && s === 0) {
+                totalSecs = 0;
+                isStarted = false;
+                forceSecondHalfStart = false;
+            } else if (m < 45) {
+                totalSecs = m * 60 + s;
+                forceSecondHalfStart = false;
+            } else if (m === 45 && s === 0) {
+                totalSecs = 0; 
+                forceSecondHalfStart = true; 
+            } else if (m === 45 && s > 0) {
+                totalSecs = 2700 + s; 
+                forceSecondHalfStart = false;
+            } else if (m > 45 && m < 90) {
+                totalSecs = 3720 + ((m - 45) * 60) + s;
+                forceSecondHalfStart = false;
+            } else if (m === 90) {
+                totalSecs = 6420 + s;
+                forceSecondHalfStart = false;
+            } else if (m > 90 && m <= 120) {
+                totalSecs = 7620 + ((m - 90) * 60) + s;
+                forceSecondHalfStart = false;
+            } else {
+                totalSecs = 9421;
+                forceSecondHalfStart = false;
+            }
+            updateUI();
+        }
+
+        function syncInputsFromSeconds() {
+            if (document.activeElement === document.getElementById('cfg-m') || document.activeElement === document.getElementById('cfg-s')) return;
+
+            let checkSecs = totalSecs;
+            if (forceSecondHalfStart && totalSecs < 3720) {
+                checkSecs = 3721 + totalSecs;
+            }
+
+            if (checkSecs === 0) {
+                document.getElementById('cfg-m').value = 0;
+                document.getElementById('cfg-s').value = 0;
+            } else if (checkSecs <= 2700) {
+                document.getElementById('cfg-m').value = Math.floor(checkSecs / 60);
+                document.getElementById('cfg-s').value = checkSecs % 60;
+            } else if (checkSecs <= 3120) {
+                document.getElementById('cfg-m').value = 45;
+                document.getElementById('cfg-s').value = checkSecs - 2700;
+            } else if (checkSecs <= 3720) {
+                document.getElementById('cfg-m').value = 45;
+                document.getElementById('cfg-s').value = 0;
+            } else if (checkSecs <= 6420) {
+                let secondHalfElapsed = checkSecs - 3720;
+                let activeSecs = (45 * 60) + secondHalfElapsed;
+                document.getElementById('cfg-m').value = Math.floor(activeSecs / 60);
+                document.getElementById('cfg-s').value = activeSecs % 60;
+            } else if (checkSecs <= 7620) {
+                document.getElementById('cfg-m').value = 90;
+                document.getElementById('cfg-s').value = checkSecs - 6420;
+            } else if (checkSecs <= 9420) {
+                let extraTimeElapsed = checkSecs - 7620;
+                let activeSecs = (90 * 60) + extraTimeElapsed;
+                document.getElementById('cfg-m').value = Math.floor(activeSecs / 60);
+                document.getElementById('cfg-s').value = activeSecs % 60;
+            } else {
+                document.getElementById('cfg-m').value = 120;
+                document.getElementById('cfg-s').value = 0;
+            }
+        }
+
+        function startTimer() { 
+            if (matchInterval) return; 
+            isStarted = true; 
+            matchInterval = setInterval(() => { 
+                totalSecs++; 
+                updateUI(); 
+                syncInputsFromSeconds();
+            }, 1000); 
+        }
+        
+        function stopTimer() { clearInterval(matchInterval); matchInterval = null; isStarted = false; updateUI(); }
+        function resetAll() { stopTimer(); isStarted = false; forceSecondHalfStart = false; totalSecs = 0; document.getElementById('cfg-m').value = 0; document.getElementById('cfg-s').value = 0; updateUI(); }
+        
+        function copyURL() {
+            const params = new URLSearchParams({
+                hn: document.getElementById('cfg-hn').value, an: document.getElementById('cfg-an').value,
+                hg: document.getElementById('cfg-hg').value, ag: document.getElementById('cfg-ag').value,
+                hbg: document.getElementById('clr-h-bg').value, htx: document.getElementById('clr-h-txt').value,
+                abg: document.getElementById('clr-a-bg').value, atx: document.getElementById('clr-a-txt').value,
+                sbg: document.getElementById('clr-s-bg').value, tbg: document.getElementById('clr-t-bg').value,
+                ll: document.getElementById('cfg-ll').value, hf: document.getElementById('cfg-h-f').value, af: document.getElementById('cfg-a-f').value, 
+                sh: document.getElementById('cfg-sh').value, sm: document.getElementById('cfg-sm').value,
+                ts: totalSecs, fsh: forceSecondHalfStart ? "1" : "0"
+            });
+            const fullURL = window.location.href.split('?')[0] + '?' + params.toString();
+            navigator.clipboard.writeText(fullURL);
+            alert("Dual OBS Stream Link Synchronization Matrix Copied Successfully!");
+        }
+
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const fields = {
+                'cfg-hn': 'hn', 'cfg-an': 'an', 'cfg-hg': 'hg', 'cfg-ag': 'ag',
+                'clr-h-bg': 'hbg', 'clr-h-txt': 'htx', 'clr-a-bg': 'abg', 'clr-a-txt': 'atx',
+                'clr-s-bg': 'sbg', 'clr-t-bg': 'tbg', 'cfg-ll': 'll', 'cfg-h-f': 'hf', 'cfg-a-f': 'af', 
+                'cfg-sh': 'sh', 'cfg-sm': 'sm'
+            };
+            for (let id in fields) {
+                let val = urlParams.get(fields[id]);
+                if (val !== null) document.getElementById(id).value = val;
+            }
+            if (urlParams.has('ts')) {
+                totalSecs = parseInt(urlParams.get('ts')) || 0;
+                forceSecondHalfStart = urlParams.get('fsh') === "1";
+                if(totalSecs > 0) isStarted = true;
+                syncInputsFromSeconds();
+            }
+            updateUI();
+        };
+
+        setInterval(() => { 
+            let h = document.getElementById('cfg-sh').value; 
+            let m = document.getElementById('cfg-sm').value; 
+            let now = new Date();
+            if (h !== "" && m !== "" && !isStarted) { 
+                if (now.getHours() == parseInt(h) && now.getMinutes() == parseInt(m)) {
+                    startTimer(); 
+                }
+            } 
+        }, 1000);
+
+        setInterval(updateUI, 200);
+    </script>
+</body>
+</html>
